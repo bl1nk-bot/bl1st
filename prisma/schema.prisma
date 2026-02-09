@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          String      @id @default(cuid())
+  clerkId     String      @unique
+  email       String      @unique
+  username    String?
+  avatar      String?
+  bio         String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  comments    Comment[]
+  favorites   Favorite[]
+  gists       Gist[]
+  collections Collection[]
+  threads     Thread[]    @relation("ThreadAuthor")
+  resolvedThreads Thread[] @relation("ThreadResolver")
+
+  @@map("users")
+}
+
+model Gist {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  code        String
+  language    String     @default("javascript")
+  isPublic    Boolean    @default(true)
+  views       Int        @default(0)
+  userId      String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  comments    Comment[]
+  favorites   Favorite[]
+  tags        Tag[]      @relation("GistToTag")
+  collections Collection[]
+  threads     Thread[]   @relation("ThreadGist")
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("gists")
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  gists     Gist[]   @relation("GistToTag")
+
+  @@map("tags")
+}
+
+model Collection {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  gists       Gist[]
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("collections")
+}
+
+model Thread {
+  id                String   @id @default(cuid())
+  title             String
+  content           String
+  type              String   @default("discussion")
+  status            String   @default("open")
+  authorId          String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  resolvedAt        DateTime?
+  resolverId        String?
+  gistId            String?
+  relatedCommentId  String?
+  participants      Json     @default("[]") // Array of user IDs
+  tags              Json     @default("[]") // Array of tags
+  author            User     @relation("ThreadAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  resolver          User?    @relation("ThreadResolver", fields: [resolverId], references: [id], onDelete: SetNull)
+  gist              Gist?    @relation("ThreadGist", fields: [gistId], references: [id], onDelete: Cascade)
+  relatedComment    Comment? @relation("ThreadComment", fields: [relatedCommentId], references: [id], onDelete: Cascade)
+
+  @@map("threads")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  userId    String
+  gistId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  gist      Gist     @relation(fields: [gistId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threads   Thread[] @relation("ThreadComment")
+
+  @@map("comments")
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  gistId    String
+  createdAt DateTime @default(now())
+  gist      Gist     @relation(fields: [gistId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, gistId])
+  @@map("favorites")
+}
